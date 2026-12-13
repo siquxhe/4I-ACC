@@ -1,0 +1,79 @@
+# 4I-ACC 综合回归报告（v0.1）
+
+日期：2026-12-13　目标器件：Gowin GW1NZ-1（Tang Nano 1K，QFN48）
+
+## 1. 工具链基线
+
+| 工具 | 版本 | 用途 |
+|---|---|---|
+| yosys | 0.71+243 (f67048a5f) | 综合 `synth_gowin` |
+| nextpnr-himbaechel | 0.11.1-163-g37888f6a | 布局布线 |
+| gowin_pack (apycula) | 0.37.dev24+g924a00aff | 位流打包 |
+| iverilog / vvp | 14.0 devel | 行为仿真 |
+| verilator | 5.055 devel | 可综合性 lint |
+
+器件参数：nextpnr `--device GW1NZ-LV1QN48C6/I5`；gowin_pack `-d GW1NZ-1`；1K 不加 family vopt。
+
+## 2. 设计文件
+
+| 模块 | 文件 | 工单 |
+|---|---|---|
+| 16 位加法器 | `rtl/adder16.v` | T1 |
+| 立即数符号扩展 | `rtl/imm_extender.v` | T2 |
+| 12 位 PC | `rtl/pc_reg.v` | T3 |
+| 指令寄存器 | `rtl/ir_reg.v` | T4 |
+| 进位标志 | `rtl/flag_reg.v` | T5 |
+| 累加器 + 四路 mux | `rtl/acc_reg.v` | T6 |
+| 16 位桶形移位器 | `rtl/barrel_shifter16.v` | T7 |
+| 单端口同步 RAM | `rtl/mem_wrap.v` | T8 |
+| 指令译码 | `rtl/decoder.v` | T9 |
+| 控制 FSM（12 态） | `rtl/control_fsm.v` | T10 |
+| 顶层集成 | `rtl/cpu_top.v` | T11 |
+| 单元自检 | `tb/tb_units.v` | T12 |
+| 系统首验 | `tb/tb_cpu.v` | T13 |
+
+## 3. 仿真结果
+
+| 测试台 | 结果 | 关键核对 |
+|---|---|---|
+| `tb_units.v` | PASS | 加法器/扩展/PC/IR/CF/移位器/译码单元检查全过 |
+| `tb_cpu.v` | PASS | LOADI 正/负立即数、STORE/LOAD 往返、ADD 无进位与置进位、SHL/SHR、JC 不命中与命中回 PC=0；mem[16]=2、mem[17]=0xFFFF、Acc=0x0000、CF=1 |
+
+复现：
+
+```bash
+source /home/user/oss-cad-suite/activate.sh
+iverilog -g2005 -o build/units.vvp rtl/*.v tb/tb_units.v && vvp build/units.vvp
+iverilog -g2005 -o build/cpu.vvp  rtl/*.v tb/tb_cpu.v   && vvp build/cpu.vvp
+```
+
+## 4. 综合 / 布线 / 打包结果
+
+| 资源 | 用量 | 总量 | 占比 |
+|---|---|---|---|
+| LUT4 | 894 | 1152 | 77% |
+| DFF | 61 | 864 | 7% |
+| BSRAM | 1 | 4 | 25% |
+| RAM16SDP4（分布式） | 0 | 72 | 0% |
+
+- 主存 256×16（4 Kbit）推断进 1 块 BSRAM，未占用分布式 RAM。
+- 最高频率：`u_acc.clk` 45.10 MHz；次时钟域 28.12 MHz；**PASS @12 MHz**。
+- 位流：`build/cpu_top.fs`，679,932 字节，非 0。
+- nextpnr：无 Unconstrained IO，`Program finished normally`。
+
+复现：`bash docs/build.sh cpu_top`
+
+## 5. 已知告警与遗留项（v1）
+
+1. **顶层无外部观测口**：v1 仅 `clk/rst_n`，内部 PC/IR/Acc/CF/状态用 `(* keep *)` 保留防剪枝；真实 LED/MMIO/调试总线引脚待外设工单落地。
+2. **RAM 无片上初始载荷**：boot 程序暂由 testbench 分层注入；上板前需在 `mem_wrap` 补初始化常数（T8 预留 init 载荷），否则复位后主存为未知态。
+3. **地址高位未译码**：`mem_wrap` 地址 `addr[11:8]` 未用；MMIO 页（0x100–0x17F）与保留区间译码留待外设工单。verilator 报 WIDTHTRUNC/UNUSEDSIGNAL，属预期。
+4. **Acc 复位值**：规格为不定义；v1 RTL 复位置 0 仅为仿真确定性，后续按规格确认。
+5. **覆盖缺口**：算术右移、amt 越界掩码、ILLEGAL 状态 FSM 转移尚未在系统 tb 覆盖；T12 独立时序模块自检（PC/IR/CF）待补。
+6. 预留端子：`acc_src=03`、`stype=10/11`（旋转环绕）未实现。
+
+## 6. 修订记录
+
+| 版本 | 日期 | 内容 |
+|---|---|---|
+| v0.1 | 2026-12-13 | 首版回归：仿真双 PASS，资源/频率/位流归档，遗留项列明 |
