@@ -1,4 +1,4 @@
-# 4I-ACC 综合回归报告（v0.4）
+# 4I-ACC 综合回归报告（v0.6）
 
 日期：2026-12-13　目标器件：Gowin GW1NZ-1（Tang Nano 1K，QFN48）
 
@@ -35,6 +35,7 @@
 | 非法状态覆盖 | `tb/tb_illegal.v` | T10/T13 |
 | 系统首验 | `tb/tb_cpu.v` | T13 |
 | 有符号软件乘法自检 | `tb/tb_mul.v` | 路线 C |
+| 无符号恢复余数除法自检 | `tb/tb_div.v` | 恢复余数法 |
 
 ## 3. 仿真结果
 
@@ -46,12 +47,13 @@
 | `tb_illegal.v` | PASS | 进入 ILLEGAL(11)；期间 `mem_we=0`、Acc/CF 保持、主存未被改写；随后回 FETCH |
 | `tb_cpu.v` | PASS | 载荷由 `mem_wrap` initial 载入；LOADI 正/负立即数、STORE/LOAD 往返、ADD 无进位与置进位、SHL/SHR、JC 不命中与命中回 PC=0；mem[16]=2、mem[17]=0xFFFF、Acc=0x0000、CF=1 |
 | `tb_mul.v` | PASS | 路线 C 有符号 16×16→32 软件乘法：32 位被乘数副本翻倍、高字符号扣减、反码槽预填；10 组用例（正×正/单负/双负/零/极值/最大平方）全过，例程见 `mul-routine.md` |
+| `tb_div.v` | PASS | 无符号 16÷16 恢复余数法：32 位余数对左移、试减 `R_H−D`、按补码符号 N 判够减（N 经 SHL1 outbit=din[15] 入 CF）、商位串行装配；8 组用例（普通/整除/商 0/零被除/最大边界/中位/极值整除/除零占位）全过，例程见 `div-routine.md` |
 
 复现：
 
 ```bash
 source /home/user/oss-cad-suite/activate.sh
-for tb in units regs mem illegal cpu mul; do
+for tb in units regs mem illegal cpu mul div; do
   iverilog -g2005 -o build/$tb.vvp rtl/*.v tb/tb_$tb.v && vvp build/$tb.vvp
 done
 ```
@@ -90,3 +92,4 @@ done
 | v0.3 | 2026-12-13 | 方案 B 落地 N/Z/V 标志：加法器出溢出位、标志寄存器四路写、FSM 分组使能；补溢出/零/负自检；资源 LUT4 918/1152、DFF 64/864、Fmax 42.39 MHz |
 | v0.4 | 2026-12-13 | boot 程序与常驻常数固化进 B-SRAM 初始化载荷；系统/调试测试台去掉手动灌程序，改由 initial 载入并核对；资源不变（LUT4 918/1152、DFF 64/864、Fmax 42.39 MHz） |
 | v0.5 | 2026-12-13 | 路线 C 有符号软件乘法自检台 `tb_mul.v`（10 组用例 PASS）；未改 RTL，资源/频率/位流基线不变；例程说明见 `mul-routine.md` |
+| v0.6 | 2026-12-13 | 无符号恢复余数除法自检台 `tb_div.v`（8 组用例 PASS）；未改 RTL，资源/频率/位流基线不变；够减按补码符号 N 判断（SHL1 取符号位入 CF），例程说明见 `div-routine.md` |
