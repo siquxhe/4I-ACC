@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+// 周期跟踪调试台：跑主存初始化载荷（boot 程序），不手动灌程序。
 module tb_debug;
     reg clk   = 1'b0;
     reg rst_n = 1'b0;
@@ -6,18 +7,7 @@ module tb_debug;
 
     cpu_top dut(.clk(clk), .rst_n(rst_n));
 
-    integer i;
-    reg [15:0] prog [0:15];
-
     initial begin
-        prog[0] = 16'h1002;
-        prog[1] = 16'h2010;
-        prog[2] = 16'h1003;
-        prog[3] = 16'h4010;
-        prog[4] = 16'hC080;
-        prog[5] = 16'hE080;
-        for (i = 0; i < 16; i = i + 1)
-            dut.u_mem.mem[i] = prog[i];
         #50 rst_n = 1'b1;
     end
 

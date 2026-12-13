@@ -1,4 +1,4 @@
-# 4I-ACC 综合回归报告（v0.3）
+# 4I-ACC 综合回归报告（v0.4）
 
 日期：2026-12-13　目标器件：Gowin GW1NZ-1（Tang Nano 1K，QFN48）
 
@@ -25,7 +25,7 @@
 | 状态标志 CF/N/Z/V | `rtl/flag_reg.v` | T5 |
 | 累加器 + 四路 mux | `rtl/acc_reg.v` | T6 |
 | 16 位桶形移位器 | `rtl/barrel_shifter16.v` | T7 |
-| 单端口同步 RAM + 页译码 | `rtl/mem_wrap.v` | T8 |
+| 单端口同步 RAM + 页译码 + init 载荷 | `rtl/mem_wrap.v` | T8 |
 | 指令译码 | `rtl/decoder.v` | T9 |
 | 控制 FSM（12 态） | `rtl/control_fsm.v` | T10 |
 | 顶层集成 | `rtl/cpu_top.v` | T11 |
@@ -43,7 +43,7 @@
 | `tb_regs.v` | PASS | PC 复位/自增/load/保持/回绕；IR load/保持/复位；CF/N/Z/V 加法写、保持、移位写（V 保持）与复位清零 |
 | `tb_mem.v` | PASS | RAM 页读写往返；MMIO 页 0x100、保留页 0x200 写忽略、读返 0，RAM 内容不被破坏 |
 | `tb_illegal.v` | PASS | 进入 ILLEGAL(11)；期间 `mem_we=0`、Acc/CF 保持、主存未被改写；随后回 FETCH |
-| `tb_cpu.v` | PASS | LOADI 正/负立即数、STORE/LOAD 往返、ADD 无进位与置进位、SHL/SHR、JC 不命中与命中回 PC=0；mem[16]=2、mem[17]=0xFFFF、Acc=0x0000、CF=1 |
+| `tb_cpu.v` | PASS | 载荷由 `mem_wrap` initial 载入；LOADI 正/负立即数、STORE/LOAD 往返、ADD 无进位与置进位、SHL/SHR、JC 不命中与命中回 PC=0；mem[16]=2、mem[17]=0xFFFF、Acc=0x0000、CF=1 |
 
 复现：
 
@@ -73,7 +73,7 @@ done
 ## 5. 已知告警与遗留项（v1）
 
 1. **顶层无外部观测口**：v1 仅 `clk/rst_n`，内部 PC/IR/Acc/CF/N/Z/V/状态用 `(* keep *)` 保留防剪枝；真实 LED/MMIO/调试总线引脚待外设工单落地。
-2. **boot 程序未固化**：RAM 上电清零避免仿真 X；真实开机程序/常驻常数的初始化载荷（B-SRAM init 或加载流程）待上板前补。
+2. **boot 载荷已固化**：12 字 boot 序列 + 4 字常驻常数写入 B-SRAM 初始化载荷（`mem_wrap` initial，见 `boot-image.md`）；上板掉电自动加载仍依赖内部 Flash 配置模式（MODE[2:0]=000），JTAG SRAM 下载掉电丢失。
 3. **MMIO 页行为占位**：0x100–0x17F 与保留页 v1 读返 0、写忽略；LED/按键/UART/定时器译码留待外设工单。verilator 对未用地址高位报 WIDTHTRUNC/UNUSEDSIGNAL，属预期。
 4. **分支条件预留**：N/Z/V 已锁存，但 2-bit opcode 已满，v1 未开"按 N/Z 分支"；有符号条件仍按 ISA §8 软件合成，v2 扩 opcode 或折叠端子后接入（见 `flags-spec.md` §7）。
 5. **Acc 复位值**：规格为不定义；v1 RTL 复位置 0 仅为仿真确定性，后续按规格确认。
@@ -86,3 +86,4 @@ done
 | v0.1 | 2026-12-13 | 首版回归：仿真双 PASS，资源/频率/位流归档，遗留项列明 |
 | v0.2 | 2026-12-13 | 补 PC/IR/CF 自检、主存页译码、ILLEGAL 状态与移位边界覆盖；RAM 上电清零；资源 LUT4 901/1152、Fmax 43.45 MHz |
 | v0.3 | 2026-12-13 | 方案 B 落地 N/Z/V 标志：加法器出溢出位、标志寄存器四路写、FSM 分组使能；补溢出/零/负自检；资源 LUT4 918/1152、DFF 64/864、Fmax 42.39 MHz |
+| v0.4 | 2026-12-13 | boot 程序与常驻常数固化进 B-SRAM 初始化载荷；系统/调试测试台去掉手动灌程序，改由 initial 载入并核对；资源不变（LUT4 918/1152、DFF 64/864、Fmax 42.39 MHz） |
