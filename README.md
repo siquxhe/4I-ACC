@@ -4,7 +4,7 @@
 
 - 目标板：Gowin GW1NZ-1（Sipeed Tang Nano 1K）
 - 存储：统一冯·诺依曼 B-SRAM 主存 + MMIO 页
-- 状态：v1 RTL 落地，boot 程序 + 常驻常数固化进 B-SRAM 初始化载荷，单元/系统仿真 PASS，开源链路综合出位流（LUT4 79%，@12 MHz PASS）
+- 状态：v1 RTL 落地，boot 程序 + 常驻常数固化进 B-SRAM 初始化载荷，单元/系统/乘法自检仿真 PASS，开源链路综合出位流（LUT4 79%，@12 MHz PASS）
 
 ## 仓库布局
 
@@ -12,6 +12,7 @@
 - `docs/datapath-fsm.md` — 端子使能表、FSM 状态划分、周期账与首验清单
 - `docs/flags-spec.md` — CF/N/Z/V 标志定义、写入规则与端口变更
 - `docs/boot-image.md` — 主存初始化载荷：boot 代码、常驻常数与落地机制
+- `docs/mul-routine.md` — 路线 C 有符号软件乘法例程（槽位、算法、自检用例）
 - `docs/rtl-tickets.md` — T1–T14 端口契约、依赖与验收批次
 - `docs/toolchain.md` — OSS CAD Suite 版本基线、器件参数与 CST 踩坑
 - `docs/build.sh` — 三阶段构建脚本（yosys → nextpnr → gowin_pack）
