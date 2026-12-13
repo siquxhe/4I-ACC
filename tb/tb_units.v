@@ -58,6 +58,18 @@ module tb_units;
         if (sh_dout !== 16'h0005 || sh_out !== 1'b0) begin errors = errors + 1; $display("shr fail %h", sh_dout); end
         sh_din = 16'h8000; sh_sdir = 1'b1; sh_type = 2'b01; sh_amt = 4'd1; #1;
         if (sh_dout !== 16'hC000 || sh_out !== 1'b0) begin errors = errors + 1; $display("sar fail %h", sh_dout); end
+        // amt=0 直通
+        sh_din = 16'h000A; sh_sdir = 1'b0; sh_type = 2'b00; sh_amt = 4'd0; #1;
+        if (sh_dout !== 16'h000A || sh_out !== 1'b0) begin errors = errors + 1; $display("amt0 fail %h", sh_dout); end
+        // 左移 15：0x0001 -> 0x8000，链尾移出 0
+        sh_din = 16'h0001; sh_sdir = 1'b0; sh_type = 2'b00; sh_amt = 4'd15; #1;
+        if (sh_dout !== 16'h8000 || sh_out !== 1'b0) begin errors = errors + 1; $display("shl15 fail %h out=%b", sh_dout, sh_out); end
+        // 逻辑右移 15：0x8000 -> 0x0001，1 止于 bit0，链尾移出 0
+        sh_din = 16'h8000; sh_sdir = 1'b1; sh_type = 2'b00; sh_amt = 4'd15; #1;
+        if (sh_dout !== 16'h0001 || sh_out !== 1'b0) begin errors = errors + 1; $display("shr15 fail %h out=%b", sh_dout, sh_out); end
+        // 逻辑右移 1：0x0001 -> 0x0000，移出位 1
+        sh_din = 16'h0001; sh_sdir = 1'b1; sh_type = 2'b00; sh_amt = 4'd1; #1;
+        if (sh_dout !== 16'h0000 || sh_out !== 1'b1) begin errors = errors + 1; $display("shr1 out fail %h out=%b", sh_dout, sh_out); end
 
         // --- decoder: LOADI 2 ---
         IR = 16'h1002; #1;
