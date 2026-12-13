@@ -34,6 +34,7 @@
 | 主存页译码自检 | `tb/tb_mem.v` | T8 |
 | 非法状态覆盖 | `tb/tb_illegal.v` | T10/T13 |
 | 系统首验 | `tb/tb_cpu.v` | T13 |
+| 有符号软件乘法自检 | `tb/tb_mul.v` | 路线 C |
 
 ## 3. 仿真结果
 
@@ -44,12 +45,13 @@
 | `tb_mem.v` | PASS | RAM 页读写往返；MMIO 页 0x100、保留页 0x200 写忽略、读返 0，RAM 内容不被破坏 |
 | `tb_illegal.v` | PASS | 进入 ILLEGAL(11)；期间 `mem_we=0`、Acc/CF 保持、主存未被改写；随后回 FETCH |
 | `tb_cpu.v` | PASS | 载荷由 `mem_wrap` initial 载入；LOADI 正/负立即数、STORE/LOAD 往返、ADD 无进位与置进位、SHL/SHR、JC 不命中与命中回 PC=0；mem[16]=2、mem[17]=0xFFFF、Acc=0x0000、CF=1 |
+| `tb_mul.v` | PASS | 路线 C 有符号 16×16→32 软件乘法：32 位被乘数副本翻倍、高字符号扣减、反码槽预填；10 组用例（正×正/单负/双负/零/极值/最大平方）全过，例程见 `mul-routine.md` |
 
 复现：
 
 ```bash
 source /home/user/oss-cad-suite/activate.sh
-for tb in units regs mem cpu illegal; do
+for tb in units regs mem illegal cpu mul; do
   iverilog -g2005 -o build/$tb.vvp rtl/*.v tb/tb_$tb.v && vvp build/$tb.vvp
 done
 ```
@@ -87,3 +89,4 @@ done
 | v0.2 | 2026-12-13 | 补 PC/IR/CF 自检、主存页译码、ILLEGAL 状态与移位边界覆盖；RAM 上电清零；资源 LUT4 901/1152、Fmax 43.45 MHz |
 | v0.3 | 2026-12-13 | 方案 B 落地 N/Z/V 标志：加法器出溢出位、标志寄存器四路写、FSM 分组使能；补溢出/零/负自检；资源 LUT4 918/1152、DFF 64/864、Fmax 42.39 MHz |
 | v0.4 | 2026-12-13 | boot 程序与常驻常数固化进 B-SRAM 初始化载荷；系统/调试测试台去掉手动灌程序，改由 initial 载入并核对；资源不变（LUT4 918/1152、DFF 64/864、Fmax 42.39 MHz） |
+| v0.5 | 2026-12-13 | 路线 C 有符号软件乘法自检台 `tb_mul.v`（10 组用例 PASS）；未改 RTL，资源/频率/位流基线不变；例程说明见 `mul-routine.md` |
