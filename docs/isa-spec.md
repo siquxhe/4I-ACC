@@ -17,7 +17,7 @@
 | PC | 12 bit | 程序计数器；取指后自增，JC 命中时载入目标 |
 | IR | 16 bit | 指令寄存器，仿真/调试可见，不作为编程对象 |
 | Acc | 16 bit | 唯一数据累加器，所有数据经 Acc 中转 |
-| CF | 1 bit | 进位/移出位标志；无 Z、N 标志 |
+| 状态标志 | CF/N/Z/V 各 1 bit | CF 进位/移出位，N 负，Z 零，V 有符号溢出；定义见 `flags-spec.md` |
 
 ## 3. 指令字格式
 
@@ -101,7 +101,7 @@ CF  ← 最后一个移出位
 
 ## 7. 标志位规则与非法组合
 
-- **CF 只由 ADD、SHIFT 写入**；MOVE、JC 保持；复位清零。
+- **CF/N/Z/V 只由 ADD、SHIFT 写入**；MOVE、JC 保持；复位清零。ADD 写全四位，SHIFT 写 CF/N/Z、V 保持。定义与端口见 `flags-spec.md`。
 - 非法组合：`dir=1 且 imm=1`。v1 进入 ILLEGAL 状态按 NOP 处理，trap 入口预留。
 - 保留编码：`stype=10/11`（旋转）、`acc_src` 第 4 路（见 datapath 文档）。
 

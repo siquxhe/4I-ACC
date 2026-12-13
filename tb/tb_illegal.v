@@ -19,7 +19,7 @@ module tb_illegal;
         #1;
         if (dut.u_fsm.mem_we !== 1'b0) begin errors = errors + 1; $display("ILLEGAL mem_we should be 0"); end
         if (dut.u_acc.q !== 16'h0000) begin errors = errors + 1; $display("ILLEGAL Acc changed: %h", dut.u_acc.q); end
-        if (dut.u_cf.q !== 1'b0)      begin errors = errors + 1; $display("ILLEGAL CF changed: %b", dut.u_cf.q); end
+        if (dut.u_flags.cf !== 1'b0)      begin errors = errors + 1; $display("ILLEGAL CF changed: %b", dut.u_flags.cf); end
         if (dut.u_mem.mem[0] !== 16'h3000) begin errors = errors + 1; $display("ILLEGAL mem[0] overwritten"); end
 
         // 下一周期回 FETCH

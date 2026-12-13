@@ -24,8 +24,8 @@
 | `ir_load` | IR ← mem_rdata | `S_DECODE` | 主存读出 |
 | `acc_load` | Acc ← acc_src | M_IMM / M_RD2 / ADD2 / SHIFT | 见 `acc_src` |
 | `acc_src[1:0]` | 00=mem_rdata，01=符号扩展立即数，10=加法器结果，11=移位器结果 | 随当前状态选择 | 编码 03 预留 |
-| `cf_we_a` | CF ← 加法器 cout | `ADD2` | 加法器 |
-| `cf_we_s` | CF ← 移位器移出位 | `SHIFT` | 移位器 |
+| `add_we` | CF/N/Z/V ← 加法器结果（cout、N=sum[15]、Z=零、V=溢出） | `ADD2` | 加法器 |
+| `shift_we` | CF/N/Z ← 移位器结果（移出位、N=dout[15]、Z=零）；V 保持 | `SHIFT` | 移位器 |
 | `mem_we` | Mem[addr] ← Acc | `M_WR` | 写数据固定 = Acc |
 | `mem_addr_sel` | 0=PC（取指），1=IR.addr（操作数） | 取指态 vs 执行态 | — |
 
@@ -53,9 +53,9 @@
 | `M_RD2` | `acc_src=00`，Acc ← mem_rdata；CF 保持 | FETCH |
 | `M_WR` | `mem_we=1`，Mem[IR.addr] ← Acc；CF 保持 | FETCH |
 | `ADD1` | 发读请求 @IR.addr | ADD2 |
-| `ADD2` | `acc_src=10`，Acc ← Acc+mem_rdata，`cf_we_a` | FETCH |
+| `ADD2` | `acc_src=10`，Acc ← Acc+mem_rdata，`add_we` 写 CF/N/Z/V | FETCH |
 | `JC` | CF=1 则 `pc_load`；否则保持已自增 PC | FETCH |
-| `SHIFT` | `acc_src=11`，Acc ← 移位器，`cf_we_s` | FETCH |
+| `SHIFT` | `acc_src=11`，Acc ← 移位器，`shift_we` 写 CF/N/Z（V 保持） | FETCH |
 | `ILLEGAL` | v1 按 NOP，预留 trap 入口 | FETCH |
 
 **DECODE 路由**：

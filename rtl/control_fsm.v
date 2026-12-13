@@ -12,8 +12,8 @@ module control_fsm(
     output reg    ir_load,
     output reg    acc_load,
     output reg [1:0] acc_src,
-    output reg    cf_we_a,
-    output reg    cf_we_s,
+    output reg    add_we,
+    output reg    shift_we,
     output reg    mem_we,
     output reg    mem_addr_sel,
     output reg [3:0] state_dbg
@@ -77,8 +77,8 @@ module control_fsm(
         ir_load      = 1'b0;
         acc_load     = 1'b0;
         acc_src      = 2'b00;
-        cf_we_a      = 1'b0;
-        cf_we_s      = 1'b0;
+        add_we       = 1'b0;
+        shift_we     = 1'b0;
         mem_we       = 1'b0;
         mem_addr_sel = 1'b0;   // 0=PC, 1=IR.addr
 
@@ -112,7 +112,7 @@ module control_fsm(
             ADD2: begin
                 acc_load = 1'b1;
                 acc_src  = 2'b10;
-                cf_we_a  = 1'b1;
+                add_we   = 1'b1;
             end
             JC: begin
                 pc_load = CF;
@@ -120,7 +120,7 @@ module control_fsm(
             SHIFT: begin
                 acc_load = 1'b1;
                 acc_src  = 2'b11;
-                cf_we_s  = 1'b1;
+                shift_we = 1'b1;
             end
             default: ;
         endcase

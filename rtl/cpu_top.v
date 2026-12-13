@@ -8,6 +8,9 @@ module cpu_top(
     (* keep *) wire [15:0]  ir;
     (* keep *) wire [15:0]  acc;
     (* keep *) wire         cf;
+    (* keep *) wire         n;
+    (* keep *) wire         z;
+    (* keep *) wire         v;
     (* keep *) wire [3:0]   state_dbg;
 
     wire [15:0]  mem_rdata;
@@ -15,10 +18,10 @@ module cpu_top(
     wire [11:0]  mem_addr;
 
     wire [15:0]  adder_sum;
-    wire         adder_cout;
+    wire         adder_cout, adder_v, adder_n, adder_z;
 
     wire [15:0]  shift_dout;
-    wire         shift_outbit;
+    wire         shift_outbit, shift_n, shift_z;
 
     wire [15:0]  imm16;
 
@@ -33,11 +36,17 @@ module cpu_top(
     // FSM 输出
     wire         pc_inc, pc_load, ir_load, acc_load;
     wire [1:0]   acc_src;
-    wire         cf_we_a, cf_we_s, mem_we, mem_addr_sel;
+    wire         add_we, shift_we, mem_we, mem_addr_sel;
 
     // 地址选择：0=PC, 1=IR.addr（低 12 位）
     assign mem_addr  = mem_addr_sel ? ir[11:0] : pc;
     assign mem_wdata = acc;
+
+    // 标志位结果源
+    assign adder_n = adder_sum[15];
+    assign adder_z = (adder_sum == 16'h0000);
+    assign shift_n = shift_dout[15];
+    assign shift_z = (shift_dout == 16'h0000);
 
     // DECODE 拍 IR 尚未载入，译码取正在锁存的 mem_rdata；其余状态取 IR
     wire [15:0] decode_word;
@@ -54,11 +63,14 @@ module cpu_top(
         .d(mem_rdata), .q(ir)
     );
 
-    flag_reg u_cf(
+    flag_reg u_flags(
         .clk(clk), .rst_n(rst_n),
-        .cf_we_a(cf_we_a), .adder_cout(adder_cout),
-        .cf_we_s(cf_we_s), .shift_out(shift_outbit),
-        .q(cf)
+        .add_we(add_we),
+        .adder_cout(adder_cout), .adder_n(adder_n),
+        .adder_z(adder_z), .adder_v(adder_v),
+        .shift_we(shift_we),
+        .shift_cout(shift_outbit), .shift_n(shift_n), .shift_z(shift_z),
+        .cf(cf), .n(n), .z(z), .v(v)
     );
 
     acc_reg u_acc(
@@ -71,7 +83,7 @@ module cpu_top(
 
     adder16 u_adder(
         .a(acc), .b(mem_rdata),
-        .sum(adder_sum), .cout(adder_cout)
+        .sum(adder_sum), .cout(adder_cout), .v(adder_v)
     );
 
     imm_extender u_imm(
@@ -100,7 +112,7 @@ module cpu_top(
         .op(op), .dir(dir), .imm(imm), .CF(cf), .illegal(illegal),
         .pc_inc(pc_inc), .pc_load(pc_load), .ir_load(ir_load),
         .acc_load(acc_load), .acc_src(acc_src),
-        .cf_we_a(cf_we_a), .cf_we_s(cf_we_s),
+        .add_we(add_we), .shift_we(shift_we),
         .mem_we(mem_we), .mem_addr_sel(mem_addr_sel),
         .state_dbg(state_dbg)
     );

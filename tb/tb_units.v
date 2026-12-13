@@ -3,8 +3,8 @@
 module tb_units;
     reg  [15:0] a, b;
     wire [15:0] sum;
-    wire        cout;
-    adder16 u_add(.a(a), .b(b), .sum(sum), .cout(cout));
+    wire        cout, v;
+    adder16 u_add(.a(a), .b(b), .sum(sum), .cout(cout), .v(v));
 
     reg  [11:0] din;
     wire [15:0] dout;
@@ -44,6 +44,18 @@ module tb_units;
         if (sum !== 16'h0000 || cout !== 1'b1) begin errors = errors + 1; $display("adder FFFF+1 fail"); end
         a = 16'h8000; b = 16'h8000; #1;
         if (sum !== 16'h0000 || cout !== 1'b1) begin errors = errors + 1; $display("adder 8000+8000 fail"); end
+        // 有符号溢出 V/N/Z：7FFF+1=8000，V=1,N=1,Z=0,CF=0
+        a = 16'h7FFF; b = 16'h0001; #1;
+        if (sum !== 16'h8000 || cout !== 1'b0 || v !== 1'b1 || sum[15] !== 1'b1 || sum === 16'h0000)
+            begin errors = errors + 1; $display("adder ovf+ fail sum=%h v=%b", sum, v); end
+        // 8000+8000=0000，V=1,Z=1,N=0,CF=1
+        a = 16'h8000; b = 16'h8000; #1;
+        if (sum !== 16'h0000 || cout !== 1'b1 || v !== 1'b1 || sum[15] !== 1'b0 || sum !== 16'h0000)
+            begin errors = errors + 1; $display("adder ovf- fail sum=%h v=%b", sum, v); end
+        // FFFF+1=0000，跨符号不溢出，V=0,Z=1,CF=1
+        a = 16'hFFFF; b = 16'h0001; #1;
+        if (sum !== 16'h0000 || cout !== 1'b1 || v !== 1'b0 || sum !== 16'h0000)
+            begin errors = errors + 1; $display("adder no-ovf fail sum=%h v=%b", sum, v); end
 
         // --- imm extender ---
         din = 12'h7FF; #1;

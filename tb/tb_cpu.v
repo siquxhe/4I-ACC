@@ -44,20 +44,20 @@ module tb_cpu;
 
         #50 rst_n = 1'b1;
         // 等带进位的 JC 命中拍（state=9 JC，CF=1），再打一拍使 pc_load 生效
-        wait (dut.u_cf.q === 1'b1 && dut.state_dbg === 4'd9);
+        wait (dut.u_flags.cf === 1'b1 && dut.state_dbg === 4'd9);
         @(posedge clk);
         #1;
 
-        if (dut.u_acc.q === 16'h0000 && dut.u_cf.q === 1'b1 &&
+        if (dut.u_acc.q === 16'h0000 && dut.u_flags.cf === 1'b1 &&
             dut.u_pc.q  === 12'h000  &&
             dut.u_mem.mem[16] === 16'h0002 &&
             dut.u_mem.mem[17] === 16'hFFFF)
             $display("PASS: Acc=%h CF=%b PC=%h mem[16]=%h mem[17]=%h",
-                     dut.u_acc.q, dut.u_cf.q, dut.u_pc.q,
+                     dut.u_acc.q, dut.u_flags.cf, dut.u_pc.q,
                      dut.u_mem.mem[16], dut.u_mem.mem[17]);
         else
             $display("FAIL: Acc=%h CF=%b PC=%h state=%d mem[16]=%h mem[17]=%h",
-                     dut.u_acc.q, dut.u_cf.q, dut.u_pc.q, dut.state_dbg,
+                     dut.u_acc.q, dut.u_flags.cf, dut.u_pc.q, dut.state_dbg,
                      dut.u_mem.mem[16], dut.u_mem.mem[17]);
         $finish;
     end

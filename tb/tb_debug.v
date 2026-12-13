@@ -24,7 +24,7 @@ module tb_debug;
     always @(posedge clk) begin
         $display("t=%03d state=%0d PC=%03h IR=%04h Acc=%04h CF=%b rdata=%04h op=%b dir=%b imm=%b",
                  $time, dut.state_dbg, dut.u_pc.q, dut.u_ir.q, dut.u_acc.q,
-                 dut.u_cf.q, dut.u_mem.rdata, dut.u_dec.op, dut.u_dec.dir, dut.u_dec.imm);
+                 dut.u_flags.cf, dut.u_mem.rdata, dut.u_dec.op, dut.u_dec.dir, dut.u_dec.imm);
     end
 
     initial #400 $finish;
