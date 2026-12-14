@@ -1,6 +1,6 @@
-# 4I-ACC 综合回归报告（v0.6）
+# 4I-ACC 综合回归报告（v0.7）
 
-日期：2026-12-13　目标器件：Gowin GW1NZ-1（Tang Nano 1K，QFN48）
+日期：2026-12-14　目标器件：Gowin GW1NZ-1（Tang Nano 1K，QFN48）
 
 ## 1. 工具链基线
 
@@ -18,7 +18,7 @@
 
 | 模块 | 文件 | 工单 |
 |---|---|---|
-| 16 位加法器（出 CF/V） | `rtl/adder16.v` | T1 |
+| 16 位加法器（B 端反相使能 inv_b，出 CF/V） | `rtl/adder16.v` | T1 |
 | 立即数符号扩展 | `rtl/imm_extender.v` | T2 |
 | 12 位 PC | `rtl/pc_reg.v` | T3 |
 | 指令寄存器 | `rtl/ir_reg.v` | T4 |
@@ -35,19 +35,19 @@
 | 非法状态覆盖 | `tb/tb_illegal.v` | T10/T13 |
 | 系统首验 | `tb/tb_cpu.v` | T13 |
 | 有符号软件乘法自检 | `tb/tb_mul.v` | 路线 C |
-| 无符号恢复余数除法自检 | `tb/tb_div.v` | 恢复余数法 |
+| 有符号恢复余数除法自检 | `tb/tb_div.v` | 路线 B |
 
 ## 3. 仿真结果
 
 | 测试台 | 结果 | 关键核对 |
 |---|---|---|
-| `tb_units.v` | PASS | 加法器 0/FFFF+1/8000+8000 与有符号溢出 V/N/Z（7FFF+1、8000+8000、FFFF+1）；立即数正/负扩展；移位 SHL/SHR/SAR、amt=0、amt=15、移出位；译码 LOADI 与非法组合 |
+| `tb_units.v` | PASS | 加法器 0/FFFF+1/8000+8000 与有符号溢出 V/N/Z（7FFF+1、8000+8000、FFFF+1）；`inv_b=1` 反相加法（0+~x、a+~b 再 +1=a−b）与 `inv_b=0` 回归；译码 `ADD~`/`ADD` 的 inv_b；立即数正/负扩展；移位 SHL/SHR/SAR、amt=0、amt=15、移出位；译码 LOADI 与非法组合 |
 | `tb_regs.v` | PASS | PC 复位/自增/load/保持/回绕；IR load/保持/复位；CF/N/Z/V 加法写、保持、移位写（V 保持）与复位清零 |
 | `tb_mem.v` | PASS | RAM 页读写往返；MMIO 页 0x100、保留页 0x200 写忽略、读返 0，RAM 内容不被破坏 |
 | `tb_illegal.v` | PASS | 进入 ILLEGAL(11)；期间 `mem_we=0`、Acc/CF 保持、主存未被改写；随后回 FETCH |
 | `tb_cpu.v` | PASS | 载荷由 `mem_wrap` initial 载入；LOADI 正/负立即数、STORE/LOAD 往返、ADD 无进位与置进位、SHL/SHR、JC 不命中与命中回 PC=0；mem[16]=2、mem[17]=0xFFFF、Acc=0x0000、CF=1 |
 | `tb_mul.v` | PASS | 路线 C 有符号 16×16→32 软件乘法：32 位被乘数副本翻倍、高字符号扣减、反码槽预填；10 组用例（正×正/单负/双负/零/极值/最大平方）全过，例程见 `mul-routine.md` |
-| `tb_div.v` | PASS | 无符号 16÷16 恢复余数法：32 位余数对左移、试减 `R_H−D`、按补码符号 N 判够减（N 经 SHL1 outbit=din[15] 入 CF）、商位串行装配；8 组用例（普通/整除/商 0/零被除/最大边界/中位/极值整除/除零占位）全过，例程见 `div-routine.md` |
+| `tb_div.v` | PASS | 路线 B 有符号 16÷16 恢复余数法：32 位余数对左移、试减 `R_H−D`、按补码符号 N 判够减（N 经 SHL1 outbit=din[15] 入 CF）、商位串行装配；核内入口判符号并条件求补得 `|a|/|b|`，出口按规则对 Q/R 求补（余数跟被除数）；16 组用例（7 无符号边界 + 单负/双负/零/极值有符号）全过，例程见 `div-routine.md` |
 
 复现：
 
@@ -62,13 +62,14 @@ done
 
 | 资源 | 用量 | 总量 | 占比 |
 |---|---|---|---|
-| LUT4 | 918 | 1152 | 79% |
+| LUT（LUT1–LUT4） | 872 | 1152 | 76% |
 | DFF | 64 | 864 | 7% |
+| MUX2_LUT5–8 | 443 | — | — |
 | BSRAM | 1 | 4 | 25% |
 | RAM16SDP4（分布式） | 0 | 72 | 0% |
 
 - 主存 256×16（4 Kbit）推断进 1 块 BSRAM，未占用分布式 RAM。
-- 最高频率：`u_acc.clk` 42.39 MHz；次时钟域 26.70 MHz；**PASS @12 MHz**。
+- 最高频率：`u_acc.clk` 26.18 MHz；**PASS @12 MHz**。加法器 B 端反相 mux 接入后，B 端路径增加一级选择逻辑，本轮未做时序优化；较 v0.6 的 42.39 MHz 下降，仍满足 12 MHz 目标。
 - 位流：`build/cpu_top.fs`，679,932 字节，非 0。
 - nextpnr：无 Unconstrained IO，`Program finished normally`。
 
@@ -93,3 +94,4 @@ done
 | v0.4 | 2026-12-13 | boot 程序与常驻常数固化进 B-SRAM 初始化载荷；系统/调试测试台去掉手动灌程序，改由 initial 载入并核对；资源不变（LUT4 918/1152、DFF 64/864、Fmax 42.39 MHz） |
 | v0.5 | 2026-12-13 | 路线 C 有符号软件乘法自检台 `tb_mul.v`（10 组用例 PASS）；未改 RTL，资源/频率/位流基线不变；例程说明见 `mul-routine.md` |
 | v0.6 | 2026-12-13 | 无符号恢复余数除法自检台 `tb_div.v`（8 组用例 PASS）；未改 RTL，资源/频率/位流基线不变；够减按补码符号 N 判断（SHL1 取符号位入 CF），例程说明见 `div-routine.md` |
+| v0.7 | 2026-12-14 | 路线 B：加法器 B 端反相使能 `inv_b`（`ADD~`，IR[12]），decoder/cpu_top 接线；核内有符号除法例程 `tb_div.v`（16 组用例 PASS）；DFF 64/864、LUT1–LUT4 872/1152、BSRAM 1/4，Fmax 26.18 MHz（PASS @12 MHz），位流 679,932 字节 |
