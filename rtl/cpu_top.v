@@ -27,7 +27,7 @@ module cpu_top(
 
     // 译码
     wire [1:0]   op;
-    wire         dir, imm, sdir, illegal;
+    wire         dir, imm, sdir, illegal, inv_b;
     wire [11:0]  data;
     wire [13:0]  addr, target;
     wire [1:0]   stype;
@@ -82,7 +82,7 @@ module cpu_top(
     );
 
     adder16 u_adder(
-        .a(acc), .b(mem_rdata),
+        .a(acc), .b(mem_rdata), .inv_b(inv_b),
         .sum(adder_sum), .cout(adder_cout), .v(adder_v)
     );
 
@@ -104,7 +104,7 @@ module cpu_top(
     decoder u_dec(
         .IR(decode_word), .op(op), .dir(dir), .imm(imm), .data(data),
         .addr(addr), .target(target), .sdir(sdir), .stype(stype),
-        .amt(amt), .illegal(illegal)
+        .amt(amt), .inv_b(inv_b), .illegal(illegal)
     );
 
     control_fsm u_fsm(
