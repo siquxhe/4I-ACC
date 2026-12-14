@@ -11,7 +11,7 @@
 | Acc | 16 bit | 累加器，输入经 `acc_src` mux |
 | CF | 1 bit | 进位/移出位，两路写源：加法器 cout、移位器 out-bit |
 | 主存端口 | 16 bit 数据 / 12 bit 地址 | 单端口，读数据 / 写数据 / 写使能 |
-| 加法器 | 16 bit | A=Acc，B=mem_rdata，cout→CF |
+| 加法器 | 16 bit | A=Acc，B=mem_rdata（`inv_b=1` 时 B 端取反），cout→CF |
 | 桶形移位器 | 16 bit | 输入 Acc，控制 dir/type/amt，out-bit→CF |
 | 立即数扩展 | 16 bit | 12 位符号扩展 |
 
@@ -25,6 +25,7 @@
 | `acc_load` | Acc ← acc_src | M_IMM / M_RD2 / ADD2 / SHIFT | 见 `acc_src` |
 | `acc_src[1:0]` | 00=mem_rdata，01=符号扩展立即数，10=加法器结果，11=移位器结果 | 随当前状态选择 | 编码 03 预留 |
 | `add_we` | CF/N/Z/V ← 加法器结果（cout、N=sum[15]、Z=零、V=溢出） | `ADD2` | 加法器 |
+| `inv_b` | B 端反相选择：`b_eff = inv_b ? ~mem_rdata : mem_rdata` | 纯组合，decoder 取 `IR[12]`（ADD） | 加法器 B 端 |
 | `shift_we` | CF/N/Z ← 移位器结果（移出位、N=dout[15]、Z=零）；V 保持 | `SHIFT` | 移位器 |
 | `mem_we` | Mem[addr] ← Acc | `M_WR` | 写数据固定 = Acc |
 | `mem_addr_sel` | 0=PC（取指），1=IR.addr（操作数） | 取指态 vs 执行态 | — |
@@ -35,7 +36,7 @@
 
 - OP：`IR[15:14]`
 - MOVE：`dir=IR[13]`，`imm=IR[12]`，`data=IR[11:0]`
-- ADD：`addr=IR[13:0]`（高 2 位译码忽略）
+- ADD：`inv_b=IR[12]`，`addr=IR[11:0]`（`IR[13]` 保留 0）
 - JC：`target=IR[13:0]`（高 2 位译码忽略）
 - SHIFT：`sdir=IR[13]`，`stype=IR[12:11]`，`amt=IR[10:7]`
 
@@ -53,7 +54,7 @@
 | `M_RD2` | `acc_src=00`，Acc ← mem_rdata；CF 保持 | FETCH |
 | `M_WR` | `mem_we=1`，Mem[IR.addr] ← Acc；CF 保持 | FETCH |
 | `ADD1` | 发读请求 @IR.addr | ADD2 |
-| `ADD2` | `acc_src=10`，Acc ← Acc+mem_rdata，`add_we` 写 CF/N/Z/V | FETCH |
+| `ADD2` | `acc_src=10`，Acc ← Acc + (`inv_b ? ~mem_rdata : mem_rdata`)，`add_we` 写 CF/N/Z/V | FETCH |
 | `JC` | CF=1 则 `pc_load`；否则保持已自增 PC | FETCH |
 | `SHIFT` | `acc_src=11`，Acc ← 移位器，`shift_we` 写 CF/N/Z（V 保持） | FETCH |
 | `ILLEGAL` | v1 按 NOP，预留 trap 入口 | FETCH |
@@ -105,3 +106,4 @@
 | 版本 | 日期 | 内容 |
 |---|---|---|
 | v0.1 | 2026-12-13 | 初版：端子使能表、12 状态 FSM、周期账、首验清单 |
+| v0.2 | 2026-12-14 | 加法器 B 端反相通路：端子/使能表补 `inv_b`，ADD 译码取 `IR[12]`，ADD2 状态描述接 `~mem_rdata` 选择 |
