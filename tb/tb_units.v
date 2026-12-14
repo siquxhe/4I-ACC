@@ -2,9 +2,10 @@
 // 单元自检：加法器 / 符号扩展 / 桶形移位器 / 译码器
 module tb_units;
     reg  [15:0] a, b;
+    reg         inv_b;
     wire [15:0] sum;
     wire        cout, v;
-    adder16 u_add(.a(a), .b(b), .sum(sum), .cout(cout), .v(v));
+    adder16 u_add(.a(a), .b(b), .inv_b(inv_b), .sum(sum), .cout(cout), .v(v));
 
     reg  [11:0] din;
     wire [15:0] dout;
@@ -23,7 +24,7 @@ module tb_units;
 
     reg  [15:0] IR;
     wire [1:0]  op;
-    wire        dir, imm, sdir, illegal;
+    wire        dir, imm, sdir, illegal, inv_b_dec;
     wire [11:0] data;
     wire [13:0] addr, target;
     wire [1:0]  stype;
@@ -31,12 +32,13 @@ module tb_units;
     decoder u_dec(
         .IR(IR), .op(op), .dir(dir), .imm(imm), .data(data),
         .addr(addr), .target(target), .sdir(sdir), .stype(stype),
-        .amt(amt), .illegal(illegal)
+        .amt(amt), .inv_b(inv_b_dec), .illegal(illegal)
     );
 
     integer errors = 0;
 
     initial begin
+        inv_b = 1'b0;
         // --- adder ---
         a = 16'h0000; b = 16'h0000; #1;
         if (sum !== 16'h0000 || cout !== 1'b0) begin errors = errors + 1; $display("adder 0 fail"); end
@@ -56,6 +58,20 @@ module tb_units;
         a = 16'hFFFF; b = 16'h0001; #1;
         if (sum !== 16'h0000 || cout !== 1'b1 || v !== 1'b0 || sum !== 16'h0000)
             begin errors = errors + 1; $display("adder no-ovf fail sum=%h v=%b", sum, v); end
+
+        // --- adder inv_b（B 端反相）---
+        // 0 + ~0x000A = 0xFFF5，无进位、不溢出
+        inv_b = 1'b1; a = 16'h0000; b = 16'h000A; #1;
+        if (sum !== 16'hFFF5 || cout !== 1'b0 || v !== 1'b0)
+            begin errors = errors + 1; $display("adder invb not fail sum=%h cout=%b v=%b", sum, cout, v); end
+        // 10 + ~3 = 10 + 0xFFFC = 0x10006，sum=0x0006，cout=1（再 +1 即 10-3=7）
+        a = 16'h000A; b = 16'h0003; #1;
+        if (sum !== 16'h0006 || cout !== 1'b1)
+            begin errors = errors + 1; $display("adder invb sub fail sum=%h cout=%b", sum, cout); end
+        // inv_b=0 回归：反相关闭，行为同原加法器
+        inv_b = 1'b0; a = 16'h000A; b = 16'h0003; #1;
+        if (sum !== 16'h000D || cout !== 1'b0)
+            begin errors = errors + 1; $display("adder invb0 regress fail sum=%h", sum); end
 
         // --- imm extender ---
         din = 12'h7FF; #1;
@@ -90,6 +106,13 @@ module tb_units;
         // --- decoder: illegal dir=1 imm=1 ---
         IR = 16'h3000; #1;
         if (illegal !== 1'b1) begin errors = errors + 1; $display("dec illegal fail"); end
+        // --- decoder: ADD~ 0xF3（inv_b=1）/ ADD 0xF3（inv_b=0）---
+        IR = 16'h50F3; #1;
+        if (op !== 2'b01 || inv_b_dec !== 1'b1 || addr[11:0] !== 12'h0F3)
+            begin errors = errors + 1; $display("dec add~ fail op=%b invb=%b", op, inv_b_dec); end
+        IR = 16'h40F3; #1;
+        if (op !== 2'b01 || inv_b_dec !== 1'b0)
+            begin errors = errors + 1; $display("dec add fail op=%b invb=%b", op, inv_b_dec); end
 
         if (errors == 0) $display("PASS: all unit checks");
         else             $display("FAIL: %0d unit errors", errors);
